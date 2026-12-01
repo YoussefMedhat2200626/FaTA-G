@@ -1,0 +1,19 @@
+# Build outputs
+build/
+fata-g
+fata-g-asan
+*.o
+
+# Generated reports
+*.report.txt
+*.report.json
+
+# Course specification document
+FaTA-G_spec_v2.docx
+
+# Editor / OS files
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
