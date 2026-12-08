@@ -487,4 +487,110 @@ bool write_json_report(const std::string& path, const Circuit& ckt, const FaultS
     return true;
 }
 
+bool write_graph_json(const std::string& path, const Circuit& ckt, const FaultSet& fs,
+                      std::string& err_msg) {
+    std::ofstream ofs(path);
+    if (!ofs.is_open()) {
+        err_msg = "Cannot open graph JSON file for writing: '" + path + "'";
+        return false;
+    }
+
+    auto write_int_array = [&](const std::vector<int>& arr) {
+        ofs << "[";
+        for (size_t i = 0; i < arr.size(); ++i) {
+            if (i > 0) ofs << ", ";
+            ofs << arr[i];
+        }
+        ofs << "]";
+    };
+
+    ofs << "{\n";
+    ofs << "  \"name\": \"" << json_escape(ckt.name) << "\",\n";
+    ofs << "  \"max_level\": " << ckt.max_level << ",\n";
+    ofs << "  \"num_branches\": " << ckt.num_branches << ",\n";
+    ofs << "  \"num_lines\": " << ckt.num_lines << ",\n";
+    ofs << "  \"gate_types\": {";
+    for (size_t t = 0; t < kNumGateTypes; ++t) {
+        if (t > 0) ofs << ", ";
+        ofs << "\"" << gate_type_name(static_cast<GateType>(t)) << "\": " << ckt.gate_type_counts[t];
+    }
+    ofs << "},\n";
+    ofs << "  \"fault_summary\": {\n";
+    ofs << "    \"uncollapsed\": " << fs.uncollapsed.size() << ",\n";
+    ofs << "    \"uncollapsed_sa0\": " << fs.uncollapsed_sa0 << ",\n";
+    ofs << "    \"uncollapsed_sa1\": " << fs.uncollapsed_sa1 << ",\n";
+    ofs << "    \"collapsed\": " << fs.collapsed_ids.size() << ",\n";
+    ofs << "    \"collapsed_sa0\": " << fs.collapsed_sa0 << ",\n";
+    ofs << "    \"collapsed_sa1\": " << fs.collapsed_sa1 << "\n";
+    ofs << "  },\n";
+    ofs << "  \"pi_nets\": ";
+    write_int_array(ckt.pi_nets);
+    ofs << ",\n";
+    ofs << "  \"po_nets\": ";
+    write_int_array(ckt.po_nets);
+    ofs << ",\n";
+    ofs << "  \"topo_gates\": ";
+    write_int_array(ckt.topo_gates);
+    ofs << ",\n";
+
+    ofs << "  \"nets\": [\n";
+    for (size_t i = 0; i < ckt.nets.size(); ++i) {
+        const auto& n = ckt.nets[i];
+        ofs << "    {\"id\": " << n.id
+            << ", \"name\": \"" << json_escape(n.name) << "\""
+            << ", \"is_pi\": " << (n.is_pi ? "true" : "false")
+            << ", \"is_po\": " << (n.is_po ? "true" : "false")
+            << ", \"driver_gate\": " << n.driver_gate
+            << ", \"level\": " << n.level
+            << ", \"source_line\": " << n.source_line
+            << ", \"fanout_count\": " << n.fanouts.size()
+            << ", \"has_branches\": " << (n.has_branches() ? "true" : "false")
+            << ", \"fanouts\": [";
+        for (size_t j = 0; j < n.fanouts.size(); ++j) {
+            if (j > 0) ofs << ", ";
+            ofs << "{\"gate_id\": " << n.fanouts[j].gate_id
+                << ", \"input_idx\": " << n.fanouts[j].input_idx << "}";
+        }
+        ofs << "]}" << (i + 1 < ckt.nets.size() ? "," : "") << "\n";
+    }
+    ofs << "  ],\n";
+
+    ofs << "  \"gates\": [\n";
+    for (size_t i = 0; i < ckt.gates.size(); ++i) {
+        const auto& g = ckt.gates[i];
+        ofs << "    {\"id\": " << g.id
+            << ", \"type\": \"" << gate_type_name(g.type) << "\""
+            << ", \"output_net\": " << g.output_net
+            << ", \"level\": " << g.level
+            << ", \"source_line\": " << g.source_line
+            << ", \"input_nets\": ";
+        write_int_array(g.input_nets);
+        ofs << "}" << (i + 1 < ckt.gates.size() ? "," : "") << "\n";
+    }
+    ofs << "  ],\n";
+
+    ofs << "  \"lines\": [\n";
+    for (size_t i = 0; i < fs.lines.size(); ++i) {
+        const auto& l = fs.lines[i];
+        ofs << "    {\"id\": " << l.id
+            << ", \"net_id\": " << l.net_id
+            << ", \"name\": \"" << json_escape(l.name) << "\""
+            << ", \"is_branch\": " << (l.is_branch ? "true" : "false")
+            << ", \"sink_gate\": " << l.sink_gate
+            << ", \"sink_input_idx\": " << l.sink_input_idx
+            << ", \"is_po_tap\": " << (l.is_po_tap ? "true" : "false")
+            << ", \"level\": " << l.level
+            << ", \"category\": \"" << driver_category_name(l.category) << "\"}"
+            << (i + 1 < fs.lines.size() ? "," : "") << "\n";
+    }
+    ofs << "  ]\n";
+    ofs << "}\n";
+
+    if (!ofs.good()) {
+        err_msg = "I/O error while writing graph JSON: '" + path + "'";
+        return false;
+    }
+    return true;
+}
+
 } // namespace fatag

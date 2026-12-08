@@ -22,7 +22,7 @@ LIB_OBJS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(LIB_SRCS))
 ASAN_OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(ASAN_DIR)/%.o,$(LIB_SRCS))
 MAIN_OBJ  := $(BUILD_DIR)/main.o
 
-.PHONY: all asan test clean
+.PHONY: all asan gui test clean
 
 all: $(TARGET)
 
@@ -43,6 +43,9 @@ $(TARGET): $(LIB_OBJS) $(MAIN_OBJ)
 
 asan: $(ASAN_OBJS) | $(ASAN_DIR)
 	$(CXX) $(ASAN_FLAGS) $(ASAN_OBJS) $(MAIN_SRC) -o $(TARGET)-asan
+
+gui: $(TARGET)
+	python3 gui/server.py
 
 test: $(TARGET) asan $(ASAN_OBJS)
 	$(CXX) $(ASAN_FLAGS) $(ASAN_OBJS) tests/test_m1.cpp -o $(BUILD_DIR)/test_m1

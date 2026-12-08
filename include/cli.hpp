@@ -32,6 +32,8 @@ struct CliOptions {
     int backtrack_limit = 1000;
     double time_limit = 60.0;
     bool no_drop = false;
+    std::string graph_json_path;
+    bool parse_only = false;
 };
 
 struct CliParseResult {

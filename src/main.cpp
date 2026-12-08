@@ -36,6 +36,18 @@ int main(int argc, char** argv) {
 
     auto fs = fatag::build_fault_set(ckt, opts.collapse);
 
+    if (!opts.graph_json_path.empty()) {
+        std::string graph_err;
+        if (!fatag::write_graph_json(opts.graph_json_path, ckt, fs, graph_err)) {
+            std::cerr << "ERROR IO line 0: " << graph_err << "\n";
+            return 1;
+        }
+    }
+
+    if (opts.parse_only) {
+        return 0;
+    }
+
     fatag::AtpgResult result = (opts.mode == fatag::RunMode::FAULTSIM)
                                    ? fatag::run_faultsim_mode(ckt, fs, opts, input_vectors)
                                    : fatag::run_atpg(ckt, fs, opts, input_vectors);

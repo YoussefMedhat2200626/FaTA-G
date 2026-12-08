@@ -18,6 +18,12 @@ make asan
 # Run all unit, oracle, benchmark, CLI, report, determinism, and ASan/UBSan tests
 make test
 
+# Launch interactive Web GUI (parser circuit schematic + ATPG workbench) at http://127.0.0.1:8080
+make gui
+
+# Or build & run in Docker (also ready for 1-click Render deployment via render.yaml)
+docker build -t fata-g . && docker run -p 8080:8080 fata-g
+
 # Clean build artifacts
 make clean
 ```
@@ -78,7 +84,8 @@ make clean
 | Fault Engine | `include/fault.hpp`, `src/fault.cpp` | Stem/branch line enumeration, SA0/SA1 fault list, Union-Find equivalence collapsing |
 | Fault Simulator | `include/fault_sim.hpp`, `src/fault_sim.cpp` | 64-bit Parallel-Pattern Single-Fault Propagation (PPSFP) with timestamped event-driven queues |
 | ATPG Engine | `include/atpg.hpp`, `src/atpg.cpp` | Random+PPSFP phase, SCOAP metrics, iterative 9-valued PODEM, post-dominator mandatory assignments, X-fill, reverse-order compaction |
-| Reporter | `include/reporter.hpp`, `src/reporter.cpp` | Deterministic text report (`§8.1–8.2`), JSON companion (`§8.4`), half-up rounding, `§8.3` consistency verification |
+| Reporter | `include/reporter.hpp`, `src/reporter.cpp` | Deterministic text report (`§8.1–8.2`), JSON companion (`§8.4`), half-up rounding, `§8.3` consistency verification, `--graph-json` export |
+| Interactive GUI | `gui/server.py`, `gui/index.html`, `gui/style.css`, `gui/app.js` | Zero-dependency Web GUI rendering IEEE logic gate schematics directly from the C++ parser graph, live signal/fault propagation overlays, and coverage dashboard |
 
 ---
 

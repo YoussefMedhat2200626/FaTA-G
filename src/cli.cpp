@@ -158,6 +158,12 @@ CliParseResult parse_cli(int argc, char** argv) {
             }
         } else if (arg == "--no-drop") {
             opt.no_drop = true;
+        } else if (arg == "--graph-json") {
+            const char* v = require_value(arg);
+            if (!v) return res;
+            opt.graph_json_path = v;
+        } else if (arg == "--parse-only") {
+            opt.parse_only = true;
         } else if (!arg.empty() && arg[0] == '-') {
             res.error_message = "Unknown option: " + arg;
             return res;

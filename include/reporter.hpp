@@ -56,4 +56,7 @@ bool write_json_report(const std::string& path, const Circuit& ckt, const FaultS
                        const CoverageSummary& cov, const std::string& timestamp,
                        std::string& err_msg);
 
+bool write_graph_json(const std::string& path, const Circuit& ckt, const FaultSet& fs,
+                      std::string& err_msg);
+
 } // namespace fatag
