@@ -1338,7 +1338,28 @@
       .replace(/"/g, "&quot;");
   }
 
-  // ---------- Backend API Calls ----------
+  // ---------- Backend API / WebAssembly Adapter ----------
+
+  let wasmModule = null;
+  const STATIC_BENCHMARKS = [
+    "c17.bench", "c432.bench", "c499.bench", "c880.bench",
+    "c1355.bench", "c1908.bench", "c2670.bench", "c3540.bench",
+    "c5315.bench", "c6288.bench", "c7552.bench",
+  ];
+
+  async function initWasmIfPresent() {
+    if (typeof window.createFatagModule === "function") {
+      el.graphStatsBadge.textContent = "Loading C++ WebAssembly engine...";
+      const opts = {};
+      if (typeof window.FATAG_WASM_B64 === "string" && window.FATAG_WASM_B64.length > 0) {
+        const binStr = atob(window.FATAG_WASM_B64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        opts.wasmBinary = bytes;
+      }
+      wasmModule = await window.createFatagModule(opts);
+    }
+  }
 
   async function apiJson(url, options = {}) {
     const resp = await fetch(url, options);
@@ -1346,12 +1367,18 @@
   }
 
   async function loadBenchmarkList() {
-    const data = await apiJson("/api/benchmarks");
-    if (!data.ok) return;
-    el.benchmarkSelect.innerHTML = data.benchmarks
+    let benchmarks = [];
+    if (wasmModule) {
+      benchmarks = STATIC_BENCHMARKS.map((name) => ({ name }));
+    } else {
+      const data = await apiJson("/api/benchmarks");
+      if (!data.ok) return;
+      benchmarks = data.benchmarks;
+    }
+    el.benchmarkSelect.innerHTML = benchmarks
       .map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`)
       .join("");
-    if (data.benchmarks.some((b) => b.name === "c17.bench")) {
+    if (benchmarks.some((b) => b.name === "c17.bench")) {
       el.benchmarkSelect.value = "c17.bench";
     }
     if (el.benchmarkSelect.value) {
@@ -1360,14 +1387,25 @@
   }
 
   async function loadBenchmark(name) {
-    const data = await apiJson(`/api/benchmark/${encodeURIComponent(name)}`);
-    if (!data.ok) {
-      showError("IO", 0, 1, data.error_message || "Failed to load benchmark");
-      return;
+    let text = "";
+    if (wasmModule) {
+      const resp = await fetch(`benchmarks/iscas85/${encodeURIComponent(name)}`);
+      if (!resp.ok) {
+        showError("IO", 0, 1, `Failed to load benchmark '${name}'`);
+        return;
+      }
+      text = await resp.text();
+    } else {
+      const data = await apiJson(`/api/benchmark/${encodeURIComponent(name)}`);
+      if (!data.ok) {
+        showError("IO", 0, 1, data.error_message || "Failed to load benchmark");
+        return;
+      }
+      text = data.text;
     }
-    state.currentName = data.name;
-    el.netlistFilename.textContent = data.name;
-    el.benchEditor.value = data.text;
+    state.currentName = name;
+    el.netlistFilename.textContent = name;
+    el.benchEditor.value = text;
     state.highlightLine = 0;
     state.errorLine = 0;
     state.visibleGateSet = null;
@@ -1393,15 +1431,24 @@
     clearError();
     el.btnParse.disabled = true;
     try {
-      const data = await apiJson("/api/parse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: state.currentName,
-          bench_text: el.benchEditor.value,
-          collapse: el.optCollapse.value,
-        }),
-      });
+      let data;
+      if (wasmModule) {
+        data = JSON.parse(wasmModule.parseBench(
+          state.currentName,
+          el.benchEditor.value,
+          el.optCollapse.value
+        ));
+      } else {
+        data = await apiJson("/api/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: state.currentName,
+            bench_text: el.benchEditor.value,
+            collapse: el.optCollapse.value,
+          }),
+        });
+      }
       if (!data.ok) {
         showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
         return false;
@@ -1430,23 +1477,41 @@
     clearError();
     el.btnRun.disabled = true;
     el.btnRun.textContent = "Running...";
+    // Yield one frame so "Running..." paints before synchronous WASM execution.
+    await new Promise((r) => setTimeout(r, 10));
     try {
-      const data = await apiJson("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: state.currentName,
-          bench_text: el.benchEditor.value,
-          mode: el.optMode.value,
-          collapse: el.optCollapse.value,
-          fill: el.optFill.value,
-          seed: Number(el.optSeed.value),
-          backtrack_limit: Number(el.optBacktrack.value),
-          time_limit: Number(el.optTimeLimit.value),
-          no_drop: el.optNoDrop.checked,
-          vectors_text: el.vectorsInput.value,
-        }),
-      });
+      let data;
+      if (wasmModule) {
+        data = JSON.parse(wasmModule.runEngine(
+          state.currentName,
+          el.benchEditor.value,
+          el.optMode.value,
+          el.vectorsInput.value,
+          el.optCollapse.value,
+          el.optFill.value,
+          Number(el.optSeed.value),
+          Number(el.optBacktrack.value),
+          Number(el.optTimeLimit.value),
+          Boolean(el.optNoDrop.checked)
+        ));
+      } else {
+        data = await apiJson("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: state.currentName,
+            bench_text: el.benchEditor.value,
+            mode: el.optMode.value,
+            collapse: el.optCollapse.value,
+            fill: el.optFill.value,
+            seed: Number(el.optSeed.value),
+            backtrack_limit: Number(el.optBacktrack.value),
+            time_limit: Number(el.optTimeLimit.value),
+            no_drop: el.optNoDrop.checked,
+            vectors_text: el.vectorsInput.value,
+          }),
+        });
+      }
       if (!data.ok) {
         showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
         return;
@@ -1639,5 +1704,5 @@
   // ---------- Boot ----------
   initPanZoom();
   initEvents();
-  loadBenchmarkList();
+  initWasmIfPresent().then(() => loadBenchmarkList());
 })();

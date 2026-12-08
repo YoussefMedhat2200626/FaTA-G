@@ -121,6 +121,16 @@ class FatagHandler(BaseHTTPRequestHandler):
         if path in ("/style.css", "/app.js"):
             self.send_static_file(path.lstrip("/"))
             return
+        if path in ("/fata-g.js", "/fata-g-wasm-b64.js"):
+            # In local server mode, return a no-op script so app.js uses the native C++ HTTP backend cleanly.
+            body = b"// Local server mode (native ./fata-g binary)\n"
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
 
         if path == "/api/benchmarks":
             items = []

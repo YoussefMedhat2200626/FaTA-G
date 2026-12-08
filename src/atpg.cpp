@@ -5,7 +5,11 @@
 #include <algorithm>
 #include <cassert>
 #include <limits>
+#ifdef __EMSCRIPTEN__
+#include <chrono>
+#else
 #include <sys/resource.h>
+#endif
 #include <utility>
 
 namespace fatag {
@@ -968,6 +972,11 @@ private:
 } // namespace
 
 double get_process_cpu_seconds() {
+#ifdef __EMSCRIPTEN__
+    using clock = std::chrono::steady_clock;
+    static const auto kOrigin = clock::now();
+    return std::chrono::duration<double>(clock::now() - kOrigin).count();
+#else
     struct rusage ru{};
     if (getrusage(RUSAGE_SELF, &ru) != 0) return 0.0;
     double user = static_cast<double>(ru.ru_utime.tv_sec) +
@@ -975,6 +984,7 @@ double get_process_cpu_seconds() {
     double sys = static_cast<double>(ru.ru_stime.tv_sec) +
                  static_cast<double>(ru.ru_stime.tv_usec) * 1e-6;
     return user + sys;
+#endif
 }
 
 ScoapMetrics compute_scoap(const Circuit& ckt) {
