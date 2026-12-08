@@ -105,14 +105,14 @@
     const parts = [];
     for (let i = 1; i <= lines; i++) {
       if (i === state.errorLine) {
-        parts.push(`<span class="err-ln">${i}</span>`);
+        parts.push(`<div class="ln err-ln">${i}</div>`);
       } else if (i === state.highlightLine) {
-        parts.push(`<span class="hl-ln">${i}</span>`);
+        parts.push(`<div class="ln hl-ln">${i}</div>`);
       } else {
-        parts.push(String(i));
+        parts.push(`<div class="ln">${i}</div>`);
       }
     }
-    el.lineNumbers.innerHTML = parts.join("\n");
+    el.lineNumbers.innerHTML = parts.join("");
     el.lineNumbers.scrollTop = el.benchEditor.scrollTop;
   }
 
