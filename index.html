@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FaTA-G — Fault Analysis &amp; ATPG Workbench</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 36 24" width="28" height="19">
+          <path d="M2,3 L14,3 A9,9 0 0 1 14,21 L2,21 Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <circle cx="26.5" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <line x1="29.5" y1="12" x2="35" y2="12" stroke="currentColor" stroke-width="2.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>FaTA-G Workbench</h1>
+        <p class="subtitle">Fault Analysis, Parser Schematic &amp; PODEM ATPG</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="inline-select">
+        <span>Benchmark</span>
+        <select id="benchmarkSelect"></select>
+      </label>
+      <label class="btn btn-secondary file-btn">
+        Upload .bench
+        <input type="file" id="fileUpload" accept=".bench,.txt" hidden />
+      </label>
+      <button id="btnParse" class="btn btn-secondary" title="Run C++ parser and draw circuit graph">
+        Parse &amp; Draw
+      </button>
+      <button id="btnRun" class="btn btn-primary" title="Run full C++ FaTA-G engine (ATPG / FaultSim)">
+        Run FaTA-G
+      </button>
+    </div>
+  </header>
+
+  <div id="errorBanner" class="error-banner hidden" role="alert">
+    <span id="errorBadge" class="error-badge">ERROR</span>
+    <span id="errorText"></span>
+    <button id="btnDismissError" class="icon-btn" title="Dismiss">&times;</button>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Sidebar: Netlist Editor + Run Options -->
+    <aside class="sidebar">
+      <section class="panel editor-panel">
+        <div class="panel-header">
+          <h2>Netlist (.bench)</h2>
+          <span id="netlistFilename" class="pill">c17.bench</span>
+        </div>
+        <div class="code-editor-wrap">
+          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea id="benchEditor" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+      </section>
+
+      <section class="panel config-panel">
+        <div class="panel-header">
+          <h2>Engine Configuration</h2>
+        </div>
+        <div class="config-grid">
+          <label>
+            <span>Mode</span>
+            <select id="optMode">
+              <option value="atpg" selected>atpg (PODEM)</option>
+              <option value="faultsim">faultsim (PPSFP)</option>
+            </select>
+          </label>
+          <label>
+            <span>Collapse</span>
+            <select id="optCollapse">
+              <option value="equiv" selected>equiv</option>
+              <option value="none">none</option>
+            </select>
+          </label>
+          <label>
+            <span>X-Fill</span>
+            <select id="optFill">
+              <option value="random" selected>random</option>
+              <option value="zero">zero</option>
+            </select>
+          </label>
+          <label>
+            <span>Seed</span>
+            <input type="number" id="optSeed" value="1" min="0" />
+          </label>
+          <label>
+            <span>Backtrack Limit</span>
+            <input type="number" id="optBacktrack" value="1000" min="0" />
+          </label>
+          <label>
+            <span>Time Limit (s)</span>
+            <input type="number" id="optTimeLimit" value="60" min="1" step="1" />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="optNoDrop" />
+          <span>Disable fault dropping (<code>--no-drop</code>)</span>
+        </label>
+        <div id="vectorsBoxWrap" class="vectors-box-wrap">
+          <label>
+            <span>Vector File (optional seeds for ATPG; required for faultsim)</span>
+            <textarea id="vectorsInput" rows="3" placeholder="# One vector per line, e.g.&#10;10100&#10;01X11" spellcheck="false"></textarea>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center & Bottom: Schematic Viewer + Analysis Dock -->
+    <section class="main-column">
+      <!-- Schematic Panel -->
+      <div class="panel schematic-panel">
+        <div class="panel-header schematic-toolbar">
+          <div class="toolbar-left">
+            <h2>Circuit Schematic <span class="muted">(drawn from C++ parser)</span></h2>
+            <span id="graphStatsBadge" class="pill pill-accent">Ready</span>
+          </div>
+          <div class="toolbar-right">
+            <div class="search-wrap">
+              <input type="text" id="nodeSearch" placeholder="Find net / gate..." />
+              <button id="btnFocusCone" class="btn btn-xs btn-secondary" title="Show only fanin/fanout cone of searched/selected net">Cone</button>
+              <button id="btnShowAll" class="btn btn-xs btn-secondary" title="Show full circuit">Full</button>
+            </div>
+            <div class="zoom-controls">
+              <button id="btnZoomOut" class="btn btn-xs btn-secondary" title="Zoom out">&minus;</button>
+              <button id="btnZoomFit" class="btn btn-xs btn-secondary" title="Fit circuit to viewport">Fit</button>
+              <button id="btnZoomIn" class="btn btn-xs btn-secondary" title="Zoom in">+</button>
+            </div>
+            <button id="btnClearOverlay" class="btn btn-xs btn-secondary hidden" title="Clear active vector / fault overlay">Clear Overlay</button>
+            <button id="btnExportSvg" class="btn btn-xs btn-secondary" title="Download schematic as SVG">Export SVG</button>
+          </div>
+        </div>
+
+        <div id="overlayBar" class="overlay-bar hidden">
+          <span id="overlayDesc"></span>
+          <div class="legend">
+            <span class="leg-item"><i class="dot dot-0"></i>0</span>
+            <span class="leg-item"><i class="dot dot-1"></i>1</span>
+            <span class="leg-item"><i class="dot dot-x"></i>X</span>
+            <span class="leg-item"><i class="dot dot-d"></i>D / D&#772;</span>
+          </div>
+        </div>
+
+        <div id="largeCircuitNotice" class="notice-bar hidden">
+          <span id="largeCircuitMsg"></span>
+          <button id="btnForceRenderAll" class="btn btn-xs btn-primary">Render All Gates</button>
+        </div>
+
+        <div id="schematicViewport" class="schematic-viewport">
+          <svg id="schematicSvg" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow-po" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+              </marker>
+            </defs>
+            <g id="svgPanZoom">
+              <g id="layerGrid"></g>
+              <g id="layerWires"></g>
+              <g id="layerJunctions"></g>
+              <g id="layerNodes"></g>
+              <g id="layerBadges"></g>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Analysis Dock -->
+      <div class="panel dock-panel">
+        <div class="dock-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="tabOverview">Overview &amp; Charts</button>
+          <button class="tab-btn" data-tab="tabInspector">Parser Inspector</button>
+          <button class="tab-btn" data-tab="tabFaults">Detection Table <span id="faultTabCount" class="tab-count">0</span></button>
+          <button class="tab-btn" data-tab="tabVectors">Test Vectors <span id="vecTabCount" class="tab-count">0</span></button>
+          <button class="tab-btn" data-tab="tabReports">Reports (TXT / JSON)</button>
+        </div>
+
+        <div class="dock-content">
+          <!-- Tab 1: Overview & Charts -->
+          <div id="tabOverview" class="tab-pane active">
+            <div class="kpi-row" id="kpiCards">
+              <div class="kpi-card"><span class="kpi-label">Fault Coverage (FC)</span><strong class="kpi-val" id="kpiFC">—</strong></div>
+              <div class="kpi-card"><span class="kpi-label">Test Coverage (TC)</span><strong class="kpi-val" id="kpiTC">—</strong></div>
+              <div class="kpi-card"><span class="kpi-label">ATPG Effectiveness (AE)</span><strong class="kpi-val" id="kpiAE">—</strong></div>
+              <div class="kpi-card"><span class="kpi-label">Detected / Undet / Abort</span><strong class="kpi-val" id="kpiDUA">—</strong></div>
+              <div class="kpi-card"><span class="kpi-label">Patterns (Before &rarr; After)</span><strong class="kpi-val" id="kpiPats">—</strong></div>
+              <div class="kpi-card"><span class="kpi-label">CPU Time</span><strong class="kpi-val" id="kpiCpu">—</strong></div>
+            </div>
+            <div class="charts-grid">
+              <div class="chart-box">
+                <h3>Gate Types (from Parser)</h3>
+                <div id="chartGates" class="bar-chart"></div>
+              </div>
+              <div class="chart-box">
+                <h3>Coverage by Driver Type</h3>
+                <div id="chartDriver" class="bar-chart"></div>
+              </div>
+              <div class="chart-box">
+                <h3>Coverage by Level</h3>
+                <div id="chartLevel" class="bar-chart"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Parser Inspector & Interactive PI Simulation -->
+          <div id="tabInspector" class="tab-pane">
+            <div class="inspector-grid">
+              <div class="inspector-card">
+                <h3>Selected Element (Parser Graph Data)</h3>
+                <div id="inspectorDetails" class="inspector-details">
+                  <p class="muted">Click any PI, Gate, PO, or wire in the schematic to inspect its parser data (ID, level, driver gate, fanout branches, source line, and fault sites).</p>
+                </div>
+              </div>
+              <div class="inspector-card">
+                <div class="inspector-card-head">
+                  <h3>Live Interactive Simulation (0 / 1 / X)</h3>
+                  <div class="mini-actions">
+                    <button id="btnPiAll0" class="btn btn-xs btn-secondary">All 0</button>
+                    <button id="btnPiAll1" class="btn btn-xs btn-secondary">All 1</button>
+                    <button id="btnPiAllX" class="btn btn-xs btn-secondary">All X</button>
+                  </div>
+                </div>
+                <div id="piToggleBar" class="pi-toggle-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Detection Table -->
+          <div id="tabFaults" class="tab-pane">
+            <div class="table-toolbar">
+              <input type="text" id="faultSearch" placeholder="Filter by fault ID, line name, vector..." />
+              <select id="faultStatusFilter">
+                <option value="ALL">All Statuses</option>
+                <option value="DETECTED">Detected</option>
+                <option value="UNDETECTABLE">Undetectable (Redundant)</option>
+                <option value="ABORTED">Aborted</option>
+                <option value="UNDETECTED">Undetected</option>
+              </select>
+              <select id="faultTypeFilter">
+                <option value="ALL">SA0 &amp; SA1</option>
+                <option value="SA0">SA0 only</option>
+                <option value="SA1">SA1 only</option>
+              </select>
+              <span class="muted small">Click any row to highlight the fault site &amp; sensitized path in the schematic.</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fault ID</th>
+                    <th>Line (Stem / Branch)</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Detecting Vector(s)</th>
+                  </tr>
+                </thead>
+                <tbody id="faultTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 4: Test Vectors -->
+          <div id="tabVectors" class="tab-pane">
+            <p class="muted small" style="margin-bottom: 8px;">Click any vector below to simulate it live on the circuit schematic.</p>
+            <div id="vectorList" class="vector-list"></div>
+          </div>
+
+          <!-- Tab 5: Reports -->
+          <div id="tabReports" class="tab-pane">
+            <div class="report-toolbar">
+              <div class="mini-actions">
+                <button id="btnShowTxtReport" class="btn btn-xs btn-primary">Text Report (.txt)</button>
+                <button id="btnShowJsonReport" class="btn btn-xs btn-secondary">JSON Report (.json)</button>
+              </div>
+              <div class="mini-actions">
+                <button id="btnDownloadTxt" class="btn btn-xs btn-secondary">Download .report.txt</button>
+                <button id="btnDownloadJson" class="btn btn-xs btn-secondary">Download .report.json</button>
+              </div>
+            </div>
+            <pre id="reportPreview" class="report-preview">Run FaTA-G to generate text and JSON reports.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="fata-g-wasm-b64.js"></script>
+  <script src="fata-g.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
