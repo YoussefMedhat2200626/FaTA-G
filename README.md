@@ -1,3 +1,13 @@
+---
+title: FaTA-G Workbench
+emoji: ⚡
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # FaTA-G: Fault Analysis and Test Pattern Generation Tool
 
 **FaTA-G** (`fata-g`) is a modular C++20 EDA tool for combinational gate-level netlists in ISCAS `.bench` format. It parses and validates netlists, performs 2-valued, 3-valued, and 64-bit word-parallel logic simulation, models single stuck-at faults (`SA0`/`SA1`) across stems and fanout branches, applies normative structural equivalence collapsing, runs fast 64-bit Parallel-Pattern Single-Fault Propagation (PPSFP) fault simulation, generates deterministic test patterns with redundancy proofs via SCOAP-guided PODEM, and emits deterministic text and JSON reports.
@@ -21,8 +31,8 @@ make test
 # Launch interactive Web GUI (parser circuit schematic + ATPG workbench) at http://127.0.0.1:8080
 make gui
 
-# Or build & run in Docker (also ready for 1-click Render deployment via render.yaml)
-docker build -t fata-g . && docker run -p 8080:8080 fata-g
+# Or build & run in Docker (also ready for Hugging Face Spaces Docker SDK on port 7860)
+docker build -t fata-g . && docker run -p 7860:7860 fata-g
 
 # Clean build artifacts
 make clean

@@ -1,9 +1,0 @@
-services:
-  - type: web
-    name: fata-g
-    runtime: docker
-    plan: free
-    autoDeploy: true
-    envVars:
-      - key: HOST
-        value: 0.0.0.0
