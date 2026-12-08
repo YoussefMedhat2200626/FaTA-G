@@ -291,31 +291,32 @@ select:focus, input:focus, textarea:focus {
 }
 
 .line-numbers {
-  width: 38px;
-  padding: 8px 6px;
+  width: 44px;
+  padding: 8px 6px 24px 6px;
   text-align: right;
   color: #475569;
   background: #0c1322;
   border-right: 1px solid var(--border);
   user-select: none;
   overflow: hidden;
-  white-space: pre;
   flex-shrink: 0;
+}
+
+.line-numbers .ln {
+  height: 18px;
+  line-height: 18px;
+  padding: 0 3px;
 }
 
 .line-numbers .err-ln {
   color: #fff;
   background: var(--red);
-  display: block;
-  padding: 0 3px;
   border-radius: 3px;
 }
 
 .line-numbers .hl-ln {
   color: #0b1120;
   background: var(--accent);
-  display: block;
-  padding: 0 3px;
   border-radius: 3px;
 }
 
