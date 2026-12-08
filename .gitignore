@@ -12,6 +12,8 @@ fata-g-asan
 FaTA-G_spec_v2.docx
 
 # Editor / OS files
+__pycache__/
+*.pyc
 .vscode/
 .idea/
 *.swp
