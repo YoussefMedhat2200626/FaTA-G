@@ -16,7 +16,7 @@ pinned: false
 
 ## Build & Test (Single Command)
 
-Requires `g++` (C++20, tested with GCC 13.3) and `make` (no external libraries).
+Requires `g++` (C++20, tested with GCC 13.3) and `make` (no external libraries for CLI/tests). The native desktop GUI additionally requires `qt6-base-dev` and `cmake`.
 
 ```bash
 # Build optimized release binary (./fata-g)
@@ -25,14 +25,14 @@ make
 # Build AddressSanitizer + UndefinedBehaviorSanitizer binary (./fata-g-asan)
 make asan
 
-# Run all unit, oracle, benchmark, CLI, report, determinism, and ASan/UBSan tests
+# Run all pure C++20 unit, oracle, benchmark, CLI, report, determinism, and ASan/UBSan tests
 make test
 
-# Launch interactive Web GUI (parser circuit schematic + ATPG workbench) at http://127.0.0.1:8080
+# Build & launch native Qt 6 C++20 desktop workbench (in-process engine, zero Python)
 make gui
 
-# Or build & run in Docker (also ready for Hugging Face Spaces Docker SDK on port 7860)
-docker build -t fata-g . && docker run -p 7860:7860 fata-g
+# Build only the Qt 6 desktop binary (./build/qt/fata-g-qt)
+make qt-gui
 
 # Clean build artifacts
 make clean
@@ -95,7 +95,8 @@ make clean
 | Fault Simulator | `include/fault_sim.hpp`, `src/fault_sim.cpp` | 64-bit Parallel-Pattern Single-Fault Propagation (PPSFP) with timestamped event-driven queues |
 | ATPG Engine | `include/atpg.hpp`, `src/atpg.cpp` | Random+PPSFP phase, SCOAP metrics, iterative 9-valued PODEM, post-dominator mandatory assignments, X-fill, reverse-order compaction |
 | Reporter | `include/reporter.hpp`, `src/reporter.cpp` | Deterministic text report (`§8.1–8.2`), JSON companion (`§8.4`), half-up rounding, `§8.3` consistency verification, `--graph-json` export |
-| Interactive GUI | `gui/server.py`, `gui/index.html`, `gui/style.css`, `gui/app.js` | Zero-dependency Web GUI rendering IEEE logic gate schematics directly from the C++ parser graph, live signal/fault propagation overlays, and coverage dashboard |
+| Native Desktop GUI | `CMakeLists.txt`, `qt/` | Pure C++20 Qt 6 (`Qt6::Widgets`) desktop workbench linking the engine directly in-process: IEEE schematic, orthogonal routing, live 9-valued overlays, KPI charts, fault/vector tables, report viewer |
+| Static Web/WASM GUI | `src/wasm_bridge.cpp`, `gui/index.html`, `gui/style.css`, `gui/app.js` | Zero-Python browser workbench powered by the C++20 engine compiled to WebAssembly (GitHub Pages / HF Static Space) |
 
 ---
 

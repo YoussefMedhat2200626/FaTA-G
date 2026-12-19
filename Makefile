@@ -22,7 +22,7 @@ LIB_OBJS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(LIB_SRCS))
 ASAN_OBJS := $(patsubst $(SRC_DIR)/%.cpp,$(ASAN_DIR)/%.o,$(LIB_SRCS))
 MAIN_OBJ  := $(BUILD_DIR)/main.o
 
-.PHONY: all asan gui test clean
+.PHONY: all asan qt-gui gui test clean
 
 all: $(TARGET)
 
@@ -44,8 +44,12 @@ $(TARGET): $(LIB_OBJS) $(MAIN_OBJ)
 asan: $(ASAN_OBJS) | $(ASAN_DIR)
 	$(CXX) $(ASAN_FLAGS) $(ASAN_OBJS) $(MAIN_SRC) -o $(TARGET)-asan
 
-gui: $(TARGET)
-	python3 gui/server.py
+qt-gui:
+	cmake -S . -B $(BUILD_DIR)/qt
+	cmake --build $(BUILD_DIR)/qt -j"$$(nproc)"
+
+gui: qt-gui
+	./$(BUILD_DIR)/qt/fata-g-qt
 
 test: $(TARGET) asan $(ASAN_OBJS)
 	$(CXX) $(ASAN_FLAGS) $(ASAN_OBJS) tests/test_m1.cpp -o $(BUILD_DIR)/test_m1
@@ -60,7 +64,8 @@ test: $(TARGET) asan $(ASAN_OBJS)
 	./$(BUILD_DIR)/test_m5
 	$(CXX) $(ASAN_FLAGS) $(ASAN_OBJS) tests/test_m6.cpp -o $(BUILD_DIR)/test_m6
 	./$(BUILD_DIR)/test_m6
-	python3 tests/verify_cli_and_reports.py
+	$(CXX) $(CXXFLAGS) tests/test_cli_e2e.cpp -o $(BUILD_DIR)/test_cli_e2e
+	./$(BUILD_DIR)/test_cli_e2e
 
 clean:
 	rm -rf $(BUILD_DIR) $(TARGET) $(TARGET)-asan

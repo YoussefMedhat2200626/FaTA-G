@@ -240,15 +240,10 @@ std::string verify_consistency(const Circuit& ckt, const FaultSet& fs,
     return "";
 }
 
-bool write_text_report(const std::string& path, const Circuit& ckt, const FaultSet& fs,
-                       const CliOptions& opts, const AtpgResult& atpg,
-                       const CoverageSummary& cov, const std::string& timestamp,
-                       std::string& err_msg) {
-    std::ofstream ofs(path);
-    if (!ofs.is_open()) {
-        err_msg = "Cannot open text report file for writing: '" + path + "'";
-        return false;
-    }
+std::string render_text_report(const Circuit& ckt, const FaultSet& fs,
+                               const CliOptions& opts, const AtpgResult& atpg,
+                               const CoverageSummary& cov, const std::string& timestamp) {
+    std::ostringstream ofs;
 
     const size_t fw = id_width(fs.evaluated_ids.size());
     const size_t vw = id_width(atpg.vectors.size());
@@ -359,6 +354,19 @@ bool write_text_report(const std::string& path, const Circuit& ckt, const FaultS
         ofs << format_id('v', i + 1, vw) << " " << vector_to_string(atpg.vectors[i]) << "\n";
     }
 
+    return ofs.str();
+}
+
+bool write_text_report(const std::string& path, const Circuit& ckt, const FaultSet& fs,
+                       const CliOptions& opts, const AtpgResult& atpg,
+                       const CoverageSummary& cov, const std::string& timestamp,
+                       std::string& err_msg) {
+    std::ofstream ofs(path);
+    if (!ofs.is_open()) {
+        err_msg = "Cannot open text report file for writing: '" + path + "'";
+        return false;
+    }
+    ofs << render_text_report(ckt, fs, opts, atpg, cov, timestamp);
     if (!ofs.good()) {
         err_msg = "I/O error while writing text report: '" + path + "'";
         return false;
@@ -366,15 +374,10 @@ bool write_text_report(const std::string& path, const Circuit& ckt, const FaultS
     return true;
 }
 
-bool write_json_report(const std::string& path, const Circuit& ckt, const FaultSet& fs,
-                       const CliOptions& opts, const AtpgResult& atpg,
-                       const CoverageSummary& cov, const std::string& timestamp,
-                       std::string& err_msg) {
-    std::ofstream ofs(path);
-    if (!ofs.is_open()) {
-        err_msg = "Cannot open JSON report file for writing: '" + path + "'";
-        return false;
-    }
+std::string render_json_report(const Circuit& ckt, const FaultSet& fs,
+                               const CliOptions& opts, const AtpgResult& atpg,
+                               const CoverageSummary& cov, const std::string& timestamp) {
+    std::ostringstream ofs;
 
     const size_t fw = id_width(fs.evaluated_ids.size());
     const size_t vw = id_width(atpg.vectors.size());
@@ -480,6 +483,19 @@ bool write_json_report(const std::string& path, const Circuit& ckt, const FaultS
     ofs << "  ]\n";
     ofs << "}\n";
 
+    return ofs.str();
+}
+
+bool write_json_report(const std::string& path, const Circuit& ckt, const FaultSet& fs,
+                       const CliOptions& opts, const AtpgResult& atpg,
+                       const CoverageSummary& cov, const std::string& timestamp,
+                       std::string& err_msg) {
+    std::ofstream ofs(path);
+    if (!ofs.is_open()) {
+        err_msg = "Cannot open JSON report file for writing: '" + path + "'";
+        return false;
+    }
+    ofs << render_json_report(ckt, fs, opts, atpg, cov, timestamp);
     if (!ofs.good()) {
         err_msg = "I/O error while writing JSON report: '" + path + "'";
         return false;

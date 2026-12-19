@@ -46,6 +46,14 @@ std::string verify_consistency(const Circuit& ckt, const FaultSet& fs,
 
 std::string current_iso_timestamp();
 
+std::string render_text_report(const Circuit& ckt, const FaultSet& fs,
+                               const CliOptions& opts, const AtpgResult& atpg,
+                               const CoverageSummary& cov, const std::string& timestamp);
+
+std::string render_json_report(const Circuit& ckt, const FaultSet& fs,
+                               const CliOptions& opts, const AtpgResult& atpg,
+                               const CoverageSummary& cov, const std::string& timestamp);
+
 bool write_text_report(const std::string& path, const Circuit& ckt, const FaultSet& fs,
                        const CliOptions& opts, const AtpgResult& atpg,
                        const CoverageSummary& cov, const std::string& timestamp,
