@@ -182,6 +182,32 @@ void test_all_error_codes() {
     check_err("E10_dff",
               "INPUT(d)\nOUTPUT(q)\nq = DFF(d)\n",
               "E10", 2, 3);
+
+    // Multi-error collection: parser must continue and collect all errors in order
+    {
+        const std::string multi =
+            "INPUT(1)\n"
+            "INPUT(2)\n"
+            "OUTPUT(22)\n"
+            "OUTPUT(missing_po)\n"
+            "10 = and((1, 2)\n"
+            "11 = BOGUS(1, 2)\n"
+            "16 = NOT(1, 2)\n"
+            "22 = NAND(1, ghost)\n"
+            "22 = NAND(1, 2)\n";
+        std::istringstream iss(multi);
+        auto res = parse_bench_stream(iss, "multi_err.bench");
+        assert(!res.ok);
+        assert(res.error.code == "E02" && res.error.line == 5);
+        assert(res.errors.size() == 6);
+        assert(res.errors[0].code == "E02" && res.errors[0].line == 5);
+        assert(res.errors[1].code == "E01" && res.errors[1].line == 6);
+        assert(res.errors[2].code == "E03" && res.errors[2].line == 7);
+        assert(res.errors[3].code == "E04" && res.errors[3].line == 9);
+        assert(res.errors[4].code == "E06" && res.errors[4].line == 4);
+        assert(res.errors[5].code == "E05" && res.errors[5].line == 8);
+        ++tests_passed;
+    }
 }
 
 void test_iscas85_benchmarks() {

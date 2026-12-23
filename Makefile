@@ -32,10 +32,12 @@ $(BUILD_DIR):
 $(ASAN_DIR):
 	mkdir -p $(ASAN_DIR)
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
+HEADERS   := $(wildcard include/*.hpp)
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(ASAN_DIR)/%.o: $(SRC_DIR)/%.cpp | $(ASAN_DIR)
+$(ASAN_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS) | $(ASAN_DIR)
 	$(CXX) $(ASAN_FLAGS) -c $< -o $@
 
 $(TARGET): $(LIB_OBJS) $(MAIN_OBJ)

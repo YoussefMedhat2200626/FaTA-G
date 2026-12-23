@@ -20,7 +20,7 @@
     simFaulty: null,      // array of '0'|'1'|'X' per net_id
     visibleGateSet: null, // null = auto/all, Set<int> = cone subset
     forceRenderAll: false,
-    errorLine: 0,
+    errorLines: new Set(),
     highlightLine: 0,
     layout: null,
     view: { tx: 24, ty: 24, scale: 1 },
@@ -36,6 +36,7 @@
     errorBanner: $("errorBanner"),
     errorBadge: $("errorBadge"),
     errorText: $("errorText"),
+    errorList: $("errorList"),
     btnDismissError: $("btnDismissError"),
     netlistFilename: $("netlistFilename"),
     lineNumbers: $("lineNumbers"),
@@ -104,7 +105,7 @@
     const lines = el.benchEditor.value.split("\n").length;
     const parts = [];
     for (let i = 1; i <= lines; i++) {
-      if (i === state.errorLine) {
+      if (state.errorLines.has(i)) {
         parts.push(`<div class="ln err-ln">${i}</div>`);
       } else if (i === state.highlightLine) {
         parts.push(`<div class="ln hl-ln">${i}</div>`);
@@ -126,20 +127,56 @@
   }
 
   function showError(code, line, exitCode, message) {
-    state.errorLine = line || 0;
+    showErrors([{ code, line: line || 0, exit_code: exitCode || 0, message }]);
+  }
+
+  function showErrors(errors) {
+    const list = (errors || []).slice().sort((a, b) => (a.line || 0) - (b.line || 0));
+    state.errorLines = new Set(list.map((e) => e.line || 0).filter((ln) => ln > 0));
     updateLineNumbers();
-    if (line > 0) {
-      el.benchEditor.scrollTop = Math.max(0, (line - 4) * 18);
+
+    const firstLine = list.map((e) => e.line || 0).find((ln) => ln > 0) || 0;
+    if (firstLine > 0) {
+      el.benchEditor.scrollTop = Math.max(0, (firstLine - 4) * 18);
       el.lineNumbers.scrollTop = el.benchEditor.scrollTop;
     }
-    el.errorBadge.textContent = exitCode ? `${code} (exit ${exitCode})` : code;
-    el.errorText.textContent = line > 0 ? `line ${line}: ${message}` : message;
+
+    if (list.length <= 1) {
+      const e = list[0] || { code: "ERR", line: 0, exit_code: 0, message: "Unknown error" };
+      el.errorBadge.textContent = e.exit_code ? `${e.code} (exit ${e.exit_code})` : e.code;
+      el.errorText.textContent = e.line > 0 ? `line ${e.line}: ${e.message}` : e.message;
+      if (el.errorList) {
+        el.errorList.innerHTML = "";
+        el.errorList.classList.add("hidden");
+      }
+    } else {
+      el.errorBadge.textContent = `${list.length} ERRORS`;
+      el.errorText.textContent = `Found ${list.length} errors — click any error below to jump to its line:`;
+      if (el.errorList) {
+        el.errorList.innerHTML = list.map((e) => {
+          const ln = e.line || 0;
+          const prefix = ln > 0 ? `[${escapeHtml(e.code)}] line ${ln}: ` : `[${escapeHtml(e.code)}] `;
+          return `<li data-line="${ln}">${prefix}${escapeHtml(e.message)}</li>`;
+        }).join("");
+        el.errorList.querySelectorAll("li").forEach((li) => {
+          li.addEventListener("click", () => {
+            const ln = Number(li.dataset.line || 0);
+            if (ln > 0) scrollToEditorLine(ln);
+          });
+        });
+        el.errorList.classList.remove("hidden");
+      }
+    }
     el.errorBanner.classList.remove("hidden");
   }
 
   function clearError() {
-    state.errorLine = 0;
+    state.errorLines.clear();
     updateLineNumbers();
+    if (el.errorList) {
+      el.errorList.innerHTML = "";
+      el.errorList.classList.add("hidden");
+    }
     el.errorBanner.classList.add("hidden");
   }
 
@@ -1407,7 +1444,7 @@
     el.netlistFilename.textContent = name;
     el.benchEditor.value = text;
     state.highlightLine = 0;
-    state.errorLine = 0;
+    state.errorLines.clear();
     state.visibleGateSet = null;
     state.forceRenderAll = false;
     state.reportJson = null;
@@ -1450,7 +1487,11 @@
         });
       }
       if (!data.ok) {
-        showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
+          showErrors(data.errors);
+        } else {
+          showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
+        }
         return false;
       }
       state.graph = data.graph;
@@ -1513,7 +1554,11 @@
         });
       }
       if (!data.ok) {
-        showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
+          showErrors(data.errors);
+        } else {
+          showError(data.error_code || "ERR", data.error_line || 0, data.exit_code, data.error_message);
+        }
         return;
       }
       state.graph = data.graph;
@@ -1539,7 +1584,7 @@
 
   function initEvents() {
     el.benchEditor.addEventListener("input", () => {
-      state.errorLine = 0;
+      state.errorLines.clear();
       updateLineNumbers();
     });
     el.benchEditor.addEventListener("scroll", () => {

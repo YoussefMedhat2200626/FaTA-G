@@ -59,8 +59,8 @@ void BenchCodeEditor::updateLineNumberArea(const QRect& rect, int dy) {
 }
 
 void BenchCodeEditor::handleTextChanged() {
-    if (errorLine_ != 0) {
-        errorLine_ = 0;
+    if (!errorLines_.empty()) {
+        errorLines_.clear();
         updateExtraSelections();
         lineNumberArea_->update();
     }
@@ -73,11 +73,28 @@ void BenchCodeEditor::resizeEvent(QResizeEvent* event) {
 }
 
 void BenchCodeEditor::setErrorLine(int line) {
-    errorLine_ = std::max(0, line);
+    if (line > 0) {
+        setErrorLines({line});
+    } else {
+        setErrorLines({});
+    }
+}
+
+void BenchCodeEditor::setErrorLines(const std::vector<int>& lines) {
+    errorLines_.clear();
+    int firstLine = 0;
+    for (int ln : lines) {
+        if (ln > 0) {
+            errorLines_.insert(ln);
+            if (firstLine == 0 || ln < firstLine) {
+                firstLine = ln;
+            }
+        }
+    }
     updateExtraSelections();
     lineNumberArea_->update();
-    if (errorLine_ > 0) {
-        scrollToLine(errorLine_);
+    if (firstLine > 0) {
+        scrollToLine(firstLine);
     }
 }
 
@@ -114,11 +131,11 @@ void BenchCodeEditor::updateExtraSelections() {
         selections.append(sel);
     };
 
-    if (highlightLine_ > 0 && highlightLine_ != errorLine_) {
+    if (highlightLine_ > 0 && !errorLines_.count(highlightLine_)) {
         addLineTint(highlightLine_, QColor(56, 189, 248, 30));
     }
-    if (errorLine_ > 0) {
-        addLineTint(errorLine_, QColor(239, 68, 68, 48));
+    for (int errLine : errorLines_) {
+        addLineTint(errLine, QColor(239, 68, 68, 48));
     }
 
     setExtraSelections(selections);
@@ -146,7 +163,7 @@ void BenchCodeEditor::lineNumberAreaPaintEvent(QPaintEvent* event) {
             const QString number = QString::number(lineNo);
             QRect badgeRect(4, top + 1, lineNumberArea_->width() - 10, fh - 2);
 
-            if (lineNo == errorLine_) {
+            if (errorLines_.count(lineNo) > 0) {
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(QColor(0xef, 0x44, 0x44));
                 painter.drawRoundedRect(badgeRect, 3, 3);

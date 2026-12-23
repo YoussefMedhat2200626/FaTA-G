@@ -3,6 +3,9 @@
 #include <QPlainTextEdit>
 #include <QWidget>
 
+#include <unordered_set>
+#include <vector>
+
 class LineNumberArea;
 
 class BenchCodeEditor : public QPlainTextEdit {
@@ -14,11 +17,12 @@ public:
     void lineNumberAreaPaintEvent(QPaintEvent* event);
     int lineNumberAreaWidth() const;
 
-    void setErrorLine(int line);      // 1-based; 0 clears
-    void setHighlightLine(int line);  // 1-based; 0 clears
-    void scrollToLine(int line);      // 1-based
+    void setErrorLine(int line);                          // 1-based; 0 clears all
+    void setErrorLines(const std::vector<int>& lines);    // 1-based; empty clears all
+    void setHighlightLine(int line);                      // 1-based; 0 clears
+    void scrollToLine(int line);                          // 1-based
 
-    int errorLine() const { return errorLine_; }
+    bool hasErrorLine(int line) const { return errorLines_.count(line) > 0; }
     int highlightLine() const { return highlightLine_; }
 
 protected:
@@ -33,7 +37,7 @@ private:
     void updateExtraSelections();
 
     LineNumberArea* lineNumberArea_ = nullptr;
-    int errorLine_ = 0;
+    std::unordered_set<int> errorLines_;
     int highlightLine_ = 0;
 };
 

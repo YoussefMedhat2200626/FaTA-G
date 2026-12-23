@@ -26,6 +26,7 @@
 #include <QLayout>
 #include <QLayoutItem>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QPainter>
@@ -405,12 +406,16 @@ void MainWindow::setupUi() {
     topLay->addWidget(runBtn_);
     root->addWidget(topBar);
 
-    // ========== FULL-WIDTH ERROR BANNER ==========
+    // ========== FULL-WIDTH ERROR BANNER (MULTI-ERROR DIAGNOSTICS) ==========
     errorBanner_ = new QFrame(central);
     errorBanner_->setObjectName(QStringLiteral("errorBanner"));
     errorBanner_->setVisible(false);
-    auto* errLay = new QHBoxLayout(errorBanner_);
-    errLay->setContentsMargins(16, 7, 16, 7);
+    auto* errOuter = new QVBoxLayout(errorBanner_);
+    errOuter->setContentsMargins(16, 6, 16, 6);
+    errOuter->setSpacing(4);
+
+    auto* errLay = new QHBoxLayout();
+    errLay->setContentsMargins(0, 0, 0, 0);
     errLay->setSpacing(10);
     errorBadge_ = new QLabel(errorBanner_);
     errorBadge_->setObjectName(QStringLiteral("errorBadge"));
@@ -422,6 +427,22 @@ void MainWindow::setupUi() {
     errLay->addWidget(errorBadge_);
     errLay->addWidget(errorText_, 1);
     errLay->addWidget(dismissBtn);
+    errOuter->addLayout(errLay);
+
+    errorList_ = new QListWidget(errorBanner_);
+    errorList_->setObjectName(QStringLiteral("errorList"));
+    errorList_->setVisible(false);
+    errorList_->setFrameShape(QFrame::NoFrame);
+    errorList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    QFont errMono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    errMono.setPixelSize(11);
+    errorList_->setFont(errMono);
+    connect(errorList_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        if (!item) return;
+        int ln = item->data(Qt::UserRole).toInt();
+        if (ln > 0) editor_->scrollToLine(ln);
+    });
+    errOuter->addWidget(errorList_);
     root->addWidget(errorBanner_);
 
     // ========== WORKSPACE (2-COLUMN: 320px SIDEBAR | SCHEMATIC + DOCK) ==========
@@ -1123,6 +1144,24 @@ void MainWindow::applyDarkTheme() {
             border-radius: 4px;
             font-size: 11px;
         }
+        #errorList {
+            background-color: rgba(15, 23, 42, 0.55);
+            color: #fecaca;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            border-radius: 4px;
+            padding: 2px;
+        }
+        #errorList::item {
+            padding: 3px 6px;
+            border-radius: 3px;
+        }
+        #errorList::item:hover {
+            background-color: rgba(239, 68, 68, 0.22);
+        }
+        #errorList::item:selected {
+            background-color: rgba(239, 68, 68, 0.34);
+            color: #ffffff;
+        }
         QSplitter::handle {
             background-color: transparent;
         }
@@ -1316,16 +1355,72 @@ void MainWindow::onOpenVectorFile() {
 }
 
 void MainWindow::showErrorBanner(const QString& code, int line, int exitCode, const QString& message) {
-    errorBadge_->setText(exitCode > 0 ? QStringLiteral("%1 (exit %2)").arg(code).arg(exitCode) : code);
-    errorText_->setText(line > 0 ? QStringLiteral("line %1: %2").arg(line).arg(message) : message);
+    fatag::ParseError e;
+    e.code = code.toStdString();
+    e.line = line;
+    e.exit_code = exitCode;
+    e.message = message.toStdString();
+    showErrorList({e});
+}
+
+void MainWindow::showErrorList(const std::vector<fatag::ParseError>& errors) {
+    if (errors.empty()) {
+        clearErrorBanner();
+        return;
+    }
+
+    // Sort a copy by line number so diagnostics read top-to-bottom in the editor
+    std::vector<fatag::ParseError> sorted = errors;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const fatag::ParseError& a, const fatag::ParseError& b) {
+        return a.line < b.line;
+    });
+
+    std::vector<int> lines;
+    lines.reserve(sorted.size());
+    for (const auto& e : sorted) {
+        if (e.line > 0) lines.push_back(e.line);
+    }
+    editor_->setErrorLines(lines);
+
+    errorList_->clear();
+    if (sorted.size() == 1) {
+        const auto& e = sorted[0];
+        QString code = QString::fromStdString(e.code);
+        QString msg = QString::fromStdString(e.message);
+        errorBadge_->setText(e.exit_code > 0 ? QStringLiteral("%1 (exit %2)").arg(code).arg(e.exit_code) : code);
+        errorText_->setText(e.line > 0 ? QStringLiteral("line %1: %2").arg(e.line).arg(msg) : msg);
+        errorList_->setVisible(false);
+        statusBar()->showMessage(QStringLiteral("Error %1 (line %2): %3").arg(code).arg(e.line).arg(msg));
+    } else {
+        errorBadge_->setText(QStringLiteral("%1 ERRORS").arg(sorted.size()));
+        errorText_->setText(QStringLiteral("Found %1 errors in %2 — click any error below to jump to its line:")
+                                .arg(sorted.size())
+                                .arg(currentBenchName_));
+        for (const auto& e : sorted) {
+            QString rowTxt = (e.line > 0)
+                                 ? QStringLiteral("[%1] line %2: %3")
+                                       .arg(QString::fromStdString(e.code))
+                                       .arg(e.line)
+                                       .arg(QString::fromStdString(e.message))
+                                 : QStringLiteral("[%1] %2")
+                                       .arg(QString::fromStdString(e.code))
+                                       .arg(QString::fromStdString(e.message));
+            auto* item = new QListWidgetItem(rowTxt, errorList_);
+            item->setData(Qt::UserRole, e.line);
+        }
+        const int visibleRows = std::min<int>(static_cast<int>(sorted.size()), 5);
+        errorList_->setFixedHeight(visibleRows * 22 + 8);
+        errorList_->setVisible(true);
+        statusBar()->showMessage(QStringLiteral("Parse failed with %1 errors (showing all in banner).").arg(sorted.size()));
+    }
     errorBanner_->setVisible(true);
-    editor_->setErrorLine(line);
-    statusBar()->showMessage(QStringLiteral("Error %1 (line %2): %3").arg(code).arg(line).arg(message));
 }
 
 void MainWindow::clearErrorBanner() {
     errorBanner_->setVisible(false);
-    editor_->setErrorLine(0);
+    errorList_->setVisible(false);
+    errorList_->clear();
+    editor_->setErrorLines({});
 }
 
 bool MainWindow::parseCurrentNetlist(bool showSuccessStatus) {
@@ -1334,8 +1429,12 @@ bool MainWindow::parseCurrentNetlist(bool showSuccessStatus) {
     std::istringstream iss(text);
     fatag::ParseResult pr = fatag::parse_bench_stream(iss, currentBenchName_.toStdString());
     if (!pr.ok) {
-        showErrorBanner(QString::fromStdString(pr.error.code), pr.error.line, pr.error.exit_code,
-                        QString::fromStdString(pr.error.message));
+        if (!pr.errors.empty()) {
+            showErrorList(pr.errors);
+        } else {
+            showErrorBanner(QString::fromStdString(pr.error.code), pr.error.line, pr.error.exit_code,
+                            QString::fromStdString(pr.error.message));
+        }
         return false;
     }
 

@@ -4,6 +4,7 @@
 
 #include <istream>
 #include <string>
+#include <vector>
 
 namespace fatag {
 
@@ -21,7 +22,8 @@ struct ParseError {
 struct ParseResult {
     bool ok = false;
     Circuit circuit;
-    ParseError error;
+    ParseError error;               // First error (authoritative for CLI exit code)
+    std::vector<ParseError> errors; // All syntax & semantic errors found across the file
 };
 
 ParseResult parse_bench_file(const std::string& path);

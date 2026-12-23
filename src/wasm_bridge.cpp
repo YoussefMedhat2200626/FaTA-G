@@ -44,7 +44,35 @@ std::string make_error_json(int exit_code, const std::string& code, int line, co
     oss << "{\"ok\":false,\"exit_code\":" << exit_code
         << ",\"error_code\":\"" << json_escape(code)
         << "\",\"error_line\":" << line
-        << ",\"error_message\":\"" << json_escape(msg) << "\"}";
+        << ",\"error_message\":\"" << json_escape(msg)
+        << "\",\"errors\":[{\"exit_code\":" << exit_code
+        << ",\"code\":\"" << json_escape(code)
+        << "\",\"line\":" << line
+        << ",\"message\":\"" << json_escape(msg) << "\"}]}";
+    return oss.str();
+}
+
+std::string make_errors_json(const fatag::ParseResult& parsed) {
+    if (parsed.errors.empty()) {
+        return make_error_json(parsed.error.exit_code, parsed.error.code,
+                               parsed.error.line, parsed.error.message);
+    }
+    const auto& first = parsed.errors.front();
+    std::ostringstream oss;
+    oss << "{\"ok\":false,\"exit_code\":" << first.exit_code
+        << ",\"error_code\":\"" << json_escape(first.code)
+        << "\",\"error_line\":" << first.line
+        << ",\"error_message\":\"" << json_escape(first.message)
+        << "\",\"errors\":[";
+    for (size_t i = 0; i < parsed.errors.size(); ++i) {
+        if (i > 0) oss << ",";
+        const auto& e = parsed.errors[i];
+        oss << "{\"exit_code\":" << e.exit_code
+            << ",\"code\":\"" << json_escape(e.code)
+            << "\",\"line\":" << e.line
+            << ",\"message\":\"" << json_escape(e.message) << "\"}";
+    }
+    oss << "]}";
     return oss.str();
 }
 
@@ -53,8 +81,7 @@ std::string wasm_parse_bench(const std::string& name, const std::string& bench_t
     std::istringstream iss(bench_text);
     auto parsed = fatag::parse_bench_stream(iss, fatag::basename_of(name.empty() ? "circuit.bench" : name));
     if (!parsed.ok) {
-        return make_error_json(parsed.error.exit_code, parsed.error.code,
-                               parsed.error.line, parsed.error.message);
+        return make_errors_json(parsed);
     }
 
     auto cmode = (collapse_str == "none") ? fatag::CollapseMode::NONE : fatag::CollapseMode::EQUIV;
@@ -75,8 +102,7 @@ std::string wasm_run_engine(const std::string& name, const std::string& bench_te
     std::istringstream iss(bench_text);
     auto parsed = fatag::parse_bench_stream(iss, fatag::basename_of(name.empty() ? "circuit.bench" : name));
     if (!parsed.ok) {
-        return make_error_json(parsed.error.exit_code, parsed.error.code,
-                               parsed.error.line, parsed.error.message);
+        return make_errors_json(parsed);
     }
     const auto& ckt = parsed.circuit;
 

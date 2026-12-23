@@ -5,6 +5,7 @@
 #include "cli.hpp"
 #include "fault.hpp"
 #include "logic.hpp"
+#include "parser.hpp"
 #include "reporter.hpp"
 
 #include <QMainWindow>
@@ -22,6 +23,8 @@ class QDoubleSpinBox;
 class QFrame;
 class QLabel;
 class QLineEdit;
+class QListWidget;
+class QListWidgetItem;
 class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
@@ -84,6 +87,7 @@ private:
     void updateReportPreview();
     void updateTabCounts();
     void showErrorBanner(const QString& code, int line, int exitCode, const QString& message);
+    void showErrorList(const std::vector<fatag::ParseError>& errors);
     void clearErrorBanner();
     void setRunningState(bool running, const QString& statusText = QString());
     void joinWorker();
@@ -97,10 +101,11 @@ private:
     QPushButton* parseBtn_ = nullptr;
     QPushButton* runBtn_ = nullptr;
 
-    // Full-width error banner
+    // Full-width error banner (supports multiple errors)
     QFrame* errorBanner_ = nullptr;
     QLabel* errorBadge_ = nullptr;
     QLabel* errorText_ = nullptr;
+    QListWidget* errorList_ = nullptr;
 
     // Left sidebar
     QLabel* netlistFilePill_ = nullptr;
