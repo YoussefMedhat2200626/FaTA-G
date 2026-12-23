@@ -41,9 +41,12 @@
   </header>
 
   <div id="errorBanner" class="error-banner hidden" role="alert">
-    <span id="errorBadge" class="error-badge">ERROR</span>
-    <span id="errorText"></span>
-    <button id="btnDismissError" class="icon-btn" title="Dismiss">&times;</button>
+    <div class="error-banner-head">
+      <span id="errorBadge" class="error-badge">ERROR</span>
+      <span id="errorText"></span>
+      <button id="btnDismissError" class="icon-btn" title="Dismiss">&times;</button>
+    </div>
+    <ul id="errorList" class="error-list hidden"></ul>
   </div>
 
   <main class="workspace">
